@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Wet-Bulb Temperature (WBT) — Stull (2011)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { --pad: 16px; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; line-height: 1.45;
+         max-width: 720px; margin: 24px auto; padding: 0 var(--pad); color: #111; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  p  { margin: 0 0 12px; color: #333; }
+  .card { border: 1px solid #e6e6e6; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  label { flex: 1 1 220px; display: flex; flex-direction: column; font-size: 14px; }
+  input[type="number"] { margin-top: 6px; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+  button { padding: 10px 14px; font-size: 16px; border: 1px solid #0b57d0; background: #0b57d0; color: #fff;
+           border-radius: 8px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+  .out { margin-top: 12px; font-size: 18px; }
+  .muted { font-size: 12px; color: #666; }
+  .warn { color: #9a6700; font-size: 13px; margin-top: 6px; }
+  .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { border: 1px solid #ddd; border-radius: 999px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  .chip:hover { background: #f7f7f7; }
+</style>
+
+<h1>Wet-Bulb Temperature (WBT) — Stull (2011)</h1>
+<p class="muted">Enter dry-bulb temperature (°C) and relative humidity (%) to estimate wet-bulb temperature.
+Works offline. Valid for approximately T = 0–50&nbsp;°C and RH = 5–99&nbsp;%.</p>
+
+<div class="card">
+  <div class="row">
+    <label>Dry-bulb temperature, °C
+      <input id="t" type="number" step="0.1" inputmode="decimal" autocomplete="off" value="35">
+    </label>
+    <label>Relative humidity, %
+      <input id="rh" type="number" step="0.1" inputmode="decimal" autocomplete="off" value="50">
+    </label>
+  </div>
+  <div class="row">
+    <button id="calc">Calculate WBT</button>
+    <button id="clear" type="button" style="background:#fff;color:#0b57d0;border-color:#0b57d0">Clear</button>
+  </div>
+  <div id="rangeHint" class="warn" style="display:none"></div>
+  <div class="out" id="out"></div>
+  <div class="examples">
+    <span class="chip" data-t="40" data-rh="30">Example: 40&nbsp;°C, 30&nbsp;%</span>
+    <span class="chip" data-t="35" data-rh="50">Example: 35&nbsp;°C, 50&nbsp;%</span>
+    <span class="chip" data-t="30" data-rh="85">Example: 30&nbsp;°C, 85&nbsp;%</span>
+  </div>
+</div>
+
+<p class="muted" style="margin-top:12px">
+Formula (Stull, 2011): WBT ≈
+T·atan(0.151977·√(RH+8.313659)) + atan(T+RH) − atan(RH−1.676331)
++ 0.00391838·RH<sup>1.5</sup>·atan(0.023101·RH) − 4.686035
+(angles in radians; T in °C; RH in %).
+</p>
+
+<script>
+(function () {
+  const tEl = document.getElementById('t');
+  const rhEl = document.getElementById('rh');
+  const outEl = document.getElementById('out');
+  const hintEl = document.getElementById('rangeHint');
+  const btn = document.getElementById('calc');
+  const clr = document.getElementById('clear');
+
+  function wbtStull(T, RH) {
+    const t = Number(T), rh = Number(RH);
+    return (
+      t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) +
+      Math.atan(t + rh) -
+      Math.atan(rh - 1.676331) +
+      0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) -
+      4.686035
+    );
+  }
+
+  function fmt(x) {
+    return (Math.round(x * 100) / 100).toFixed(2);
+  }
+
+  function inRange(T, RH) {
+    return (T >= 0 && T <= 50 && RH >= 5 && RH <= 99);
+  }
+
+  function calc() {
+    const T = Number(String(tEl.value).replace(',', '.'));
+    const RH = Number(String(rhEl.value).replace(',', '.'));
+    if (Number.isNaN(T) || Number.isNaN(RH)) {
+      outEl.textContent = 'Please enter numeric values for T (°C) and RH (%).';
+      hintEl.style.display = 'none';
+      return;
+    }
+    const Tw = wbtStull(T, RH);
+    outEl.textContent = 'Wet-bulb temperature (Stull, 2011): ' + fmt(Tw) + ' °C';
+    if (!inRange(T, RH)) {
+      hintEl.textContent = 'Note: Stull’s approximation is validated roughly for T = 0–50 °C and RH = 5–99 %.';
+      hintEl.style.display = 'block';
+    } else {
+      hintEl.style.display = 'none';
+    }
+  }
+
+  btn.addEventListener('click', calc);
+  clr.addEventListener('click', () => {
+    tEl.value = '';
+    rhEl.value = '';
+    outEl.textContent = '';
+    hintEl.style.display = 'none';
+    tEl.focus();
+  });
+
+  // Enter key submits
+  [tEl, rhEl].forEach(el => el.addEventListener('keydown', e => {
+    if (e.key === 'Enter') calc();
+  }));
+
+  // Example chips
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      tEl.value = chip.getAttribute('data-t');
+      rhEl.value = chip.getAttribute('data-rh');
+      calc();
+    });
+  });
+
+  // Initial calculation with defaults
+  calc();
+})();
+</script>
+</html>
